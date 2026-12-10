@@ -17,6 +17,9 @@
           a) save the change in the Supabase database (functions in db.js)
           b) update the array
           c) call render() which redraws everything on screen
+     4. The login screen is handled by auth.js. This file starts loading
+        the data straight away, even behind the login screen, so the
+        dashboard is ready the moment you sign in.
 
    "async" / "await": saving to the database goes over the internet and takes
    a moment. A function marked "async" is allowed to "await" (wait for) that.
@@ -296,6 +299,7 @@ function renderBudget(monthlyTotal) {
    and call render(), which rebuilds everything. Simple and safe. */
 
 function render() {
+  renderReminder();
   renderSummary();
   renderOrbit();
   renderList();
@@ -467,7 +471,7 @@ function renderList() {
   }
   if (items.length === 0) {
     listBox.innerHTML = subscriptions.length === 0
-      ? '<p class="empty">No subscriptions yet. Click "Add subscription" at the top, or "Load sample data".</p>'
+      ? '<p class="empty">No subscriptions yet. Click "Add subscription" at the top, or try some examples.<br><button class="btn btn-ghost" onclick="loadSampleData()">Load sample data</button></p>'
       : '<p class="empty">Nothing matches your search.</p>';
     return;
   }
@@ -572,6 +576,44 @@ function renderUpcoming() {
 }
 
 
+// --- 5f. Reminder strip at the top: renewals in the next 3 days ---
+// true once the user presses "Dismiss" (resets when the page is reloaded)
+let reminderDismissed = false;
+
+function renderReminder() {
+  const box = document.getElementById("reminder");
+
+  // Active subscriptions that renew today, tomorrow or within 3 days, soonest first
+  const dueSoon = subscriptions
+    .filter(s => s.active)
+    .map(s => ({ sub: s, days: daysUntil(getNextBillingDate(s)) }))
+    .filter(x => x.days <= 3)
+    .sort((a, b) => a.days - b.days);
+
+  // Nothing due, or the user dismissed it → hide the strip and stop
+  if (dueSoon.length === 0 || reminderDismissed) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  // Build one short piece of text per subscription: "Netflix tomorrow (₹649)"
+  const parts = dueSoon.map(({ sub, days }) => {
+    const when = days === 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + " days";
+    return "<strong>" + escapeHtml(sub.name) + "</strong> " + when + " (" + formatMoney(sub.cost) + ")";
+  });
+
+  const title = dueSoon.length === 1 ? "1 renewal coming up: " : dueSoon.length + " renewals coming up: ";
+  document.getElementById("reminderText").innerHTML = title + parts.join(", ");
+  box.classList.remove("hidden");
+}
+
+// "Dismiss" button on the reminder strip
+function dismissReminder() {
+  reminderDismissed = true;
+  renderReminder();
+}
+
+
 /* ============================================================
    SECTION 6: SAMPLE DATA + CLEAR ALL
    ============================================================ */
@@ -623,7 +665,71 @@ async function clearAll() {
 
 
 /* ============================================================
-   SECTION 7: START THE APP
+   SECTION 7: DARK MODE
+   ============================================================
+   The theme is stored as  <html data-theme="light">  or  "dark".
+   style.css has a second set of colours for [data-theme="dark"],
+   so changing this ONE attribute recolours the whole site.
+   The choice is remembered in localStorage ("orbit-theme"). */
+
+function toggleTheme() {
+  const html = document.documentElement;                         // the <html> tag
+  const newTheme = html.dataset.theme === "dark" ? "light" : "dark";
+  html.dataset.theme = newTheme;                                 // dataset.theme = the data-theme attribute
+  localStorage.setItem("orbit-theme", newTheme);
+}
+
+
+/* ============================================================
+   SECTION 8: EXPORT TO CSV (opens in Excel)
+   ============================================================
+   CSV = "comma-separated values": a plain text table.
+   Each line is one row, and commas separate the columns:
+       Name,Category,Plan,...
+       Netflix,Entertainment,monthly,...
+   Excel and Google Sheets can open it directly. */
+
+function exportCSV() {
+  if (subscriptions.length === 0) {
+    alert("There's nothing to export yet. Add a subscription first.");
+    return;
+  }
+
+  // Put a value in "double quotes" so commas inside a name don't break the columns.
+  // (A quote inside the name is written twice: "" — that's the CSV rule.)
+  const cell = value => '"' + String(value).replace(/"/g, '""') + '"';
+
+  // First line = the column titles
+  const lines = ["Name,Category,Plan,Price (INR),Per month (INR),Next billing,Status"];
+
+  // One line per subscription
+  for (const sub of subscriptions) {
+    lines.push([
+      cell(sub.name),
+      cell(sub.category),
+      sub.cycle,
+      sub.cost,
+      Math.round(toMonthly(sub)),
+      dateToText(getNextBillingDate(sub)),
+      sub.active ? "Active" : "Paused",
+    ].join(","));                          // join the columns with commas
+  }
+
+  // Join the lines with "new line" characters (\n) to make the whole file's text.
+  // "\uFEFF" at the start tells Excel the file uses UTF-8 (so all letters show correctly).
+  const text = "\uFEFF" + lines.join("\n");
+
+  // Turn the text into a file (a "Blob") and download it with a temporary link
+  const file = new Blob([text], { type: "text/csv" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);                   // a temporary address for the file
+  link.download = "orbit-subscriptions-" + dateToText(today()) + ".csv";   // the file name
+  link.click();                                            // "click" it → the download starts
+}
+
+
+/* ============================================================
+   SECTION 9: START THE APP
    ============================================================
    startApp() runs once, as soon as the page opens. */
 
