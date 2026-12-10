@@ -54,12 +54,28 @@ function demoLogin() {
   signIn({ name: "Demo user", email: "demo@orbit.app" });
 }
 
-// Saves the user and hides the login screen
+// Saves the user, plays the "leaving" animation, then hides the login screen
 function signIn(user) {
   localStorage.setItem(USER_KEY, JSON.stringify(user));   // JSON.stringify = object → text
   document.getElementById("loginForm").reset();           // clear the boxes (password too)
-  document.documentElement.classList.add("signed-in");    // CSS hides the login screen
   showUser();
+
+  // 1. Add the class "leaving": CSS fades the login screen out (section 13 of style.css)
+  const screen = document.getElementById("loginScreen");
+  screen.classList.add("leaving");
+
+  // 2. setTimeout(function, 450) = "run this after 450 milliseconds",
+  //    which is when the fade-out has finished
+  setTimeout(function () {
+    screen.classList.remove("leaving");
+    // "signed-in" hides the login screen, "welcome" makes the dashboard rise in
+    document.documentElement.classList.add("signed-in", "welcome");
+
+    // Remove "welcome" after the rise-in, so it can play again next time
+    setTimeout(function () {
+      document.documentElement.classList.remove("welcome");
+    }, 1200);
+  }, 450);
 }
 
 
@@ -105,7 +121,21 @@ document.addEventListener("click", function (event) {
 });
 
 
-// ---------- 7. ON PAGE LOAD ----------
+// ---------- 7. SHAKE THE CARD WHEN THE FORM IS WRONG ----------
+// The browser fires an "invalid" event when a box breaks a rule
+// (no @ in the email, password shorter than 6 characters, empty box).
+// We then add the class "shake" for a moment: CSS wiggles the card left-right.
+// "true" at the end = also listen to the boxes INSIDE the form.
+document.getElementById("loginForm").addEventListener("invalid", function () {
+  const card = document.querySelector(".login-card");
+  card.classList.add("shake");
+  setTimeout(function () {
+    card.classList.remove("shake");                  // ready to shake again next time
+  }, 400);
+}, true);
+
+
+// ---------- 8. ON PAGE LOAD ----------
 // If someone signed in earlier, show their name straight away.
 // (Whether the login screen shows was already decided by the small
 //  script in the <head> of index.html.)
