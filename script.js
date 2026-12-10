@@ -394,7 +394,11 @@ function renderOrbit() {
     maxMonthly = Math.max(maxMonthly, toMonthly(sub));
   }
 
-  // Step 3: build the HTML: the sun first, then each ring with its planets
+  // Step 3: build the HTML: the sun first, then each ring with its planets.
+  // Every planet gets its OWN direction around the sun (counted across ALL rings),
+  // so planets on different rings don't start on top of each other and their names don't overlap.
+  const totalPlanets = activeSubs.length;
+  let planetNumber = 0;                              // counts planets across all 3 rings
   let html = `
     <div class="sun">
       <strong>${formatMoney(getMonthlyTotal())}</strong>
@@ -405,9 +409,10 @@ function renderOrbit() {
     let planetsHtml = "";
 
     ringSubs.forEach((sub, i) => {
-      // Spread planets evenly around the ring. Angle is in degrees (0 to 360).
-      // ringNumber * 40 just turns each ring a bit so planets don't line up.
-      const angle = (i / ringSubs.length) * 360 + ringNumber * 40;
+      // Spread ALL planets evenly around the sun. Angle is in degrees (0 to 360).
+      // Example with 8 planets: 0°, 45°, 90°, ... one every 360 ÷ 8 = 45°.
+      const angle = (planetNumber / totalPlanets) * 360;
+      planetNumber++;                                // next planet gets the next direction
       const radians = angle * Math.PI / 180;        // Math.cos/sin need radians
 
       // Position on the circle: centre (50%) + radius (50%) × cos/sin of the angle
@@ -665,18 +670,62 @@ async function clearAll() {
 
 
 /* ============================================================
-   SECTION 7: DARK MODE
+   SECTION 7: DARK MODE (with the "orbit sweep" animation)
    ============================================================
    The theme is stored as  <html data-theme="light">  or  "dark".
    style.css has a second set of colours for [data-theme="dark"],
    so changing this ONE attribute recolours the whole site.
-   The choice is remembered in localStorage ("orbit-theme"). */
+   The choice is remembered in localStorage ("orbit-theme").
+
+   THE ORBIT SWEEP: the browser's "View Transitions" feature takes a
+   picture of the page, we switch the theme, and the NEW colours sweep
+   in around the sun of the orbit map, like the hand of a clock
+   (clockwise into dark, anticlockwise back to light).
+   The sweep itself is drawn in CSS (end of style.css).
+   Browsers without View Transitions simply switch instantly. */
 
 function toggleTheme() {
   const html = document.documentElement;                         // the <html> tag
   const newTheme = html.dataset.theme === "dark" ? "light" : "dark";
-  html.dataset.theme = newTheme;                                 // dataset.theme = the data-theme attribute
-  localStorage.setItem("orbit-theme", newTheme);
+
+  // The actual switch (a small function inside a function, so the browser can run it later)
+  function applyTheme() {
+    html.dataset.theme = newTheme;                               // dataset.theme = the data-theme attribute
+    localStorage.setItem("orbit-theme", newTheme);
+  }
+
+  // No animation if the browser can't do it, or the user asked their device for less motion
+  const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || lessMotion) {
+    applyTheme();
+    return;
+  }
+
+  // CENTRE OF THE SWEEP: the sun of the orbit map if you can see it,
+  // otherwise the middle of the screen.
+  let x = window.innerWidth / 2;
+  let y = window.innerHeight / 2;
+  const sun = document.querySelector(".sun");
+  if (sun) {
+    const box = sun.getBoundingClientRect();                     // where the sun is on screen
+    if (box.top > 0 && box.bottom < window.innerHeight) {
+      x = box.left + box.width / 2;
+      y = box.top + box.height / 2;
+    }
+  }
+  // Give the centre to CSS as two variables (--sweep-x, --sweep-y)
+  html.style.setProperty("--sweep-x", x + "px");
+  html.style.setProperty("--sweep-y", y + "px");
+
+  // Which way round? The class tells CSS the direction.
+  html.classList.add(newTheme === "dark" ? "sweep-dark" : "sweep-light");
+
+  // Take a picture of the old page, run applyTheme, and play the sweep.
+  // .finished = when the animation is over → remove the class again.
+  const transition = document.startViewTransition(applyTheme);
+  transition.finished.then(function () {
+    html.classList.remove("sweep-dark", "sweep-light");
+  });
 }
 
 
