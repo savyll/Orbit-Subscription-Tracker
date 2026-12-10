@@ -60,3 +60,4 @@ Open `index.html` in a browser (needs internet to reach the database), or visit 
 - **Savyl**: Backend (Supabase database, security rules, demo login, deployment)
 - **Sanjana**: Frontend (page structure and design)
 - **Yashwanth**: App logic (calculations, orbit map, add / edit / delete, reminders, dark mode, export)
+
