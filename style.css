@@ -1,0 +1,536 @@
+/* ============================================================
+   style.css  →  how the page LOOKS
+   ============================================================
+   CSS rule format:
+       selector { property: value; }
+   - selector picks WHICH elements to style:
+       .card    → every element with class="card"
+       #budget  → the ONE element with id="budget"
+       h2       → every <h2> tag
+   - property: value  → what to change (colour, size, spacing...)
+
+   Theme: clean and minimal, like Apple's design:
+   light grey page, white cards, black text, one blue accent colour.
+   ============================================================ */
+
+
+/* ---------- 1. COLOUR VARIABLES ----------
+   :root holds variables we can reuse everywhere with var(--name).
+   Change a colour HERE and it changes on the whole site.
+   (Easy viva change: "change the main colour" → edit --accent) */
+:root {
+  --bg: #f5f5f7;            /* page background (Apple's light grey) */
+  --card: #ffffff;          /* card background (white) */
+  --inner: #f5f5f7;         /* inputs and small boxes inside cards */
+  --text: #1d1d1f;          /* main text (almost black) */
+  --muted: #6e6e73;         /* faded text (grey) */
+  --line: #e5e5ea;          /* thin lines and rings */
+  --accent: #0071e3;        /* main colour: blue (buttons, budget bar, focus) */
+  --danger: #ff3b30;        /* red (delete, over budget) */
+  --warning: #ff9500;       /* orange (due soon) */
+  --radius: 22px;           /* how round the card corners are */
+  --page-width: 1120px;     /* the content never gets wider than this */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);  /* "starts fast, ends slow" curve for animations */
+}
+
+
+/* ---------- 2. BASIC PAGE SETUP ---------- */
+* {
+  box-sizing: border-box;   /* width includes padding → layouts are easier */
+  margin: 0;
+  padding: 0;
+}
+
+html { scroll-behavior: smooth; }   /* clicking a top-bar link scrolls smoothly */
+
+body {
+  /* Font list: the browser uses the first one it has.
+     -apple-system = Apple's own font on Mac/iPhone; Inter on other computers. */
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;  /* smoother text on Mac */
+  font-variant-numeric: tabular-nums;   /* all digits same width → money lines up neatly */
+  caret-color: var(--accent);           /* the blinking typing cursor is blue */
+}
+
+a { color: inherit; text-decoration: none; }   /* links look like normal text */
+h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; }
+h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+.muted { color: var(--muted); font-size: 0.95rem; }
+.hidden { display: none !important; }  /* JS adds this class to hide things */
+
+/* Highlighted (selected) text uses a light blue */
+::selection { background: rgba(0, 113, 227, 0.2); }
+
+/* :focus-visible = the outline you see when moving around with the TAB key (keyboard users) */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+
+/* ---------- 3. TOP BAR ----------
+   Stays at the top while you scroll (position: sticky), slightly see-through
+   with a blur behind it, like the menu bar on apple.com */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;                              /* stays above everything else */
+  background: rgba(245, 245, 247, 0.8);
+  backdrop-filter: saturate(180%) blur(20px);   /* frosted glass effect */
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: var(--page-width);
+  margin: 0 auto;                           /* centred */
+  padding: 12px 24px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;      /* left | middle | right, middle stays centred */
+  align-items: center;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
+.logo {
+  position: relative;                       /* lets the dot below be placed relative to the logo */
+  width: 24px; height: 24px;
+  border-radius: 50%;                       /* 50% = a perfect circle */
+  border: 2px solid var(--text);            /* just an outline: an orbit */
+}
+/* ::after = an extra element CSS adds after the logo: one small dot going around */
+.logo::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 6px; height: 6px;
+  margin: -3px 0 0 -3px;                    /* centre the dot on the middle of the logo */
+  border-radius: 50%;
+  background: var(--accent);
+  animation: logo-orbit 8s linear infinite; /* run the animation forever */
+}
+/* @keyframes = the steps of an animation: spin around, staying 12px from the centre */
+@keyframes logo-orbit {
+  from { transform: rotate(0deg)   translateX(12px); }
+  to   { transform: rotate(360deg) translateX(12px); }
+}
+.nav-links { display: flex; gap: 28px; font-size: 0.9rem; color: var(--muted); }
+.topbar-actions { display: flex; gap: 8px; justify-self: end; }   /* push to the right */
+
+
+/* ---------- 4. MAIN LAYOUT ---------- */
+.container {
+  max-width: var(--page-width);
+  margin: 0 auto;            /* "auto" left/right = centred */
+  padding: 0 24px;
+}
+
+/* Every big section has the same space above it → the page feels ordered */
+.section { padding-top: 72px; }
+/* When you jump to a section from the top bar, leave room for the sticky bar */
+section { scroll-margin-top: 70px; }
+
+/* Section title on the left, controls on the right */
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.section-head .muted { margin-top: 4px; }
+
+/* A white box with rounded corners. No border, no shadow: clean. */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 28px;
+}
+.card-sub { color: var(--muted); font-size: 0.85rem; margin: 2px 0 22px; }
+
+
+/* ---------- 5. OVERVIEW (totals left, orbit map right) ---------- */
+.overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;    /* two equal halves */
+  gap: 48px;
+  align-items: center;
+  padding-top: 64px;
+}
+.lead { font-size: 1.15rem; color: var(--muted); font-weight: 500; }
+.big-number {
+  font-size: 5rem; font-weight: 700; line-height: 1;
+  letter-spacing: -0.045em;          /* big text looks better slightly tighter */
+  margin: 8px 0 14px;
+}
+.hero-sub { color: var(--muted); font-size: 1.05rem; }
+.hero-sub strong { color: var(--text); font-weight: 600; }
+
+/* The 4 numbers in a 2 × 2 grid, separated by thin lines */
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;    /* 2 equal columns → 2 rows of 2 */
+  margin: 36px 0;
+  border-top: 1px solid var(--line);
+}
+.stat {
+  display: flex; flex-direction: column;
+  min-width: 0;                      /* lets long names shrink with "…" */
+  padding: 16px 0 16px 20px;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.stat:nth-child(odd) { border-left: none; padding-left: 0; }   /* left column: no line before it */
+.stat-label { font-size: 0.78rem; color: var(--muted); }
+.stat-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.3; }
+.stat-value.small {                  /* for names instead of numbers */
+  font-size: 1rem; letter-spacing: -0.01em; line-height: 1.9;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* long names end with "…" */
+}
+.stat-sub { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* ---------- 6. BUDGET BAR ---------- */
+.budget-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.budget-input { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.budget-input input { width: 120px; padding: 7px 12px; background: var(--card); }
+.progress {
+  height: 6px;
+  background: var(--line);           /* empty track */
+  border-radius: 99px;
+  overflow: hidden;                  /* hides the fill if it goes past 100% */
+  margin-top: 12px;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;                         /* JS changes this width */
+  background: var(--accent);
+  border-radius: 99px;
+  transition: width 0.5s var(--ease-out);   /* smooth slide when the width changes */
+}
+.progress-fill.over { background: var(--danger); }  /* red when over budget */
+.budget-text { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+
+
+/* ---------- 7. ORBIT MAP ----------
+   How it's built (JS creates these elements):
+     .orbit-map  = square area
+     .sun        = the black circle in the middle (your monthly total)
+     .track      = a ring (thin grey circle). There are 3 rings.
+     .planet     = one subscription (a coloured dot) placed ON a ring
+   The rings slowly ROTATE, which makes the dots move around the centre. */
+.overview-visual { display: flex; flex-direction: column; align-items: center; }
+.orbit-map {
+  position: relative;                /* children with position:absolute are placed inside this box */
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 1;                   /* always a square (height = width) */
+  margin-bottom: 24px;
+}
+
+/* The centre circle */
+.sun {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);  /* move back by half its size → exactly centred */
+  width: 28%; aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--text);           /* black */
+  color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 2;                        /* sits above the rings */
+}
+.sun strong { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.sun span { font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); }
+
+/* A ring. Its size and speed come from .track-0 / .track-1 / .track-2 below. */
+.track {
+  position: absolute;
+  top: 50%; left: 50%;
+  border: 1px solid #dcdce1;
+  border-radius: 50%;
+  animation: spin linear infinite;   /* keeps rotating forever */
+}
+.track-0 { width: 48%; height: 48%; animation-duration: 60s; }   /* inner ring: fastest */
+.track-1 { width: 72%; height: 72%; animation-duration: 100s; }  /* middle ring */
+.track-2 { width: 96%; height: 96%; animation-duration: 150s; }  /* outer ring: slowest */
+
+/* The ring rotates. translate(-50%,-50%) keeps it centred while it spins. */
+@keyframes spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* A planet = one subscription. JS sets its left/top so it sits on the ring line.
+   Inside it: .sphere (the dot) and .tag (the name). */
+.planet {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid; place-items: center;
+}
+
+/* The dot. --c = its colour, set by JS (depends on category). Flat colour, no effects. */
+.sphere {
+  position: relative;
+  border-radius: 50%;
+  background: var(--c);
+  border: 3px solid var(--bg);       /* edge in the page colour so the dot sits cleanly on the ring */
+  cursor: default;
+}
+
+/* Yearly plans get a thin outline ring around the dot, drawn with ::before */
+.sphere.ringed::before {
+  content: "";
+  position: absolute;
+  inset: -7px;                       /* 7px bigger than the dot on every side */
+  border: 1.5px solid var(--c);
+  border-radius: 50%;
+}
+
+/* .tag holds the name. It spins BACKWARDS at the same speed as its ring,
+   so the name always stays upright and readable. */
+.tag {
+  position: absolute;
+  inset: 0;                          /* same size as the planet */
+  animation: counter-spin linear infinite;
+}
+.track-0 .tag { animation-duration: 60s; }
+.track-1 .tag { animation-duration: 100s; }
+.track-2 .tag { animation-duration: 150s; }
+@keyframes counter-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-360deg); }
+}
+/* Small name under each dot */
+.planet-label {
+  position: absolute;
+  top: 100%; left: 50%;
+  transform: translateX(-50%);
+  margin-top: 6px;
+  font-size: 0.72rem; font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;               /* keep the name on one line */
+}
+.orbit-empty {
+  position: absolute; bottom: 2%; width: 100%;
+  text-align: center; color: var(--muted); font-size: 0.85rem;
+}
+
+/* Legend under the map */
+.legend {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 6px 18px;
+  max-width: 460px;
+  color: var(--muted); font-size: 0.78rem;
+}
+.legend span { display: flex; align-items: center; gap: 6px; }
+.ring-icon { width: 11px; height: 11px; border: 1px solid var(--muted); border-radius: 50%; }
+.dot-icon { width: 9px; height: 9px; background: var(--muted); border-radius: 50%; }
+.ring-planet-icon {                  /* tiny ringed dot for the legend */
+  width: 13px; height: 13px;
+  border: 1.5px solid var(--muted); border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 10px var(--muted);  /* dot inside a ring */
+}
+
+
+/* ---------- 8. SUBSCRIPTIONS TABLE ----------
+   Every row (and the header) uses the SAME 6 columns, so everything lines up.
+   grid-template-columns lists the width of each column. */
+.filters { display: flex; gap: 8px; }
+.filters input, .filters select { padding: 8px 12px; font-size: 0.85rem; background: var(--card); }
+.filters input { width: 170px; }
+
+.table-card { padding: 8px 0; }      /* rows have their own side padding */
+.table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) 1.5fr 0.8fr 0.8fr 0.8fr 170px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 28px;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.table-header {                      /* the row with the column titles */
+  border-top: none;
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding-top: 12px; padding-bottom: 10px;
+}
+.num { text-align: right; }          /* numbers are right-aligned, like in Excel */
+.table-row.paused { color: var(--muted); }   /* paused rows look faded */
+.table-row.paused .avatar { opacity: 0.45; }
+
+.name-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sub-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub-meta { color: var(--muted); font-size: 0.8rem; }
+
+/* Round icon with the first letter. --c (the colour) is set by JS per category.
+   color-mix(...) = blend two colours: 15% category colour + 85% white = a light tint. */
+.avatar {
+  width: 36px; height: 36px; flex-shrink: 0;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-weight: 600; font-size: 0.9rem;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 15%, white);
+}
+.date-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sub-actions { display: flex; justify-content: flex-end; }
+
+/* Small labels like "Due in 2 days" */
+.badge {
+  display: inline-block;
+  font-size: 0.72rem; font-weight: 600;
+  padding: 1px 8px; border-radius: 99px;
+}
+.badge.soon { background: rgba(255, 149, 0, 0.12); color: #c76f00; }
+.badge.today { background: rgba(255, 59, 48, 0.1); color: var(--danger); }
+.badge.paused { background: var(--line); color: var(--muted); }
+
+.empty { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 0.9rem; border-top: 1px solid var(--line); }
+
+/* "Delete all" text button under the table */
+.link-danger {
+  margin-top: 14px;
+  background: none; border: none; cursor: pointer;
+  font: inherit; font-size: 0.85rem;
+  color: var(--muted);
+}
+
+
+/* ---------- 9. INSIGHTS (two equal cards) ---------- */
+.insights-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;              /* both cards get the same height */
+}
+.bars { display: flex; flex-direction: column; gap: 16px; }
+.bar-row { font-size: 0.88rem; }
+.bar-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.bar-name { display: flex; align-items: center; gap: 8px; }
+.bar-dot { width: 8px; height: 8px; border-radius: 50%; }
+.bar-top small { color: var(--muted); }
+.bar-track { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 99px; }   /* colour set by JS per category */
+
+.upcoming { display: flex; flex-direction: column; }
+.up-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.up-item:first-child { border-top: none; padding-top: 0; }
+.up-item strong { font-weight: 600; }
+.up-date { color: var(--muted); font-size: 0.8rem; }
+
+.footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 72px 0 40px; }
+
+
+/* ---------- 10. BUTTONS (pill-shaped, like Apple's) ---------- */
+.btn {
+  font: inherit;
+  font-size: 0.88rem; font-weight: 500;
+  padding: 8px 18px;
+  border-radius: 999px;              /* 999px = fully rounded ends (pill) */
+  border: none;
+  cursor: pointer;                   /* hand cursor on hover */
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+/* :active = while being pressed. Shrinking a little makes the click feel real. */
+.btn:active, .icon-btn:active { transform: scale(0.97); }
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-ghost { background: transparent; color: var(--accent); }
+.icon-btn {
+  border: none; background: none; cursor: pointer;
+  font: inherit; font-size: 0.82rem;
+  color: var(--muted);               /* grey: quiet until you point at it */
+  padding: 6px 9px;
+  border-radius: 8px;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+
+/* Hover effects only on devices with a real mouse (phones "hover" when tapped, which looks buggy) */
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:hover { color: var(--text); }
+  .btn-primary:hover { background: #0077ed; }
+  .btn-ghost:hover { background: rgba(0, 113, 227, 0.08); }
+  .icon-btn:hover { background: var(--inner); color: var(--accent); }
+  .icon-btn.del:hover { color: var(--danger); }   /* Delete turns red on hover */
+  .link-danger:hover { color: var(--danger); }
+  .table-row:not(.table-header):hover { background: #fafafa; }
+}
+
+
+/* ---------- 11. POP-UP FORM (dialog) ---------- */
+.dialog {
+  margin: auto;                      /* centred on the screen */
+  width: min(480px, calc(100% - 32px));
+  border: none;
+  border-radius: var(--radius);
+  padding: 32px;
+  color: var(--text);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.2);   /* soft shadow so it floats above the page */
+}
+/* When it opens: fade in and grow slightly from 96% to 100% size (200ms) */
+.dialog[open] { animation: dialog-in 200ms var(--ease-out); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+/* ::backdrop = the dark see-through layer behind the pop-up */
+.dialog::backdrop { background: rgba(0, 0, 0, 0.25); backdrop-filter: blur(4px); }
+
+form { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; font-weight: 500; flex: 1; }
+.row { display: flex; gap: 12px; }   /* two inputs side by side */
+
+input, select {
+  font: inherit;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--inner);
+  color: var(--text);
+}
+input::placeholder { color: #8e8e93; }
+/* :focus-visible = blue outline when you click or TAB into an input */
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; background: var(--card); }
+
+.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.form-actions .btn { padding: 10px 22px; }
+
+
+/* ---------- 12. SMALLER SCREENS ----------
+   @media = "only apply these rules when the screen is narrower than X".
+   This is what makes the site "responsive". */
+@media (max-width: 960px) {
+  .overview, .insights-grid { grid-template-columns: 1fr; }   /* 2 columns → 1 column */
+  .nav-links { display: none; }
+  .topbar-inner { grid-template-columns: 1fr auto; }
+  /* table: hide the "Plan" and "Per month" columns */
+  .table-row { grid-template-columns: minmax(0, 2fr) 1.4fr 0.8fr 150px; }
+  .table-row > :nth-child(3), .table-row > :nth-child(5) { display: none; }
+}
+@media (max-width: 600px) {
+  .container, .topbar-inner { padding-left: 16px; padding-right: 16px; }
+  .topbar-actions .btn-ghost { display: none; }
+  .big-number { font-size: 3.4rem; }
+  .filters { flex-wrap: wrap; width: 100%; }
+  .filters input, .filters select { flex: 1; }
+  /* phone: name + price on one line, the buttons on the line below */
+  .table-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 18px; }
+  .table-row > :nth-child(2) { display: none; }
+  .table-header > :nth-child(6) { display: none; }
+  .sub-actions { grid-column: 1 / -1; justify-content: flex-start; margin-left: 40px; }
+  .row { flex-direction: column; }
+  .planet-label { display: none; }   /* names would overlap on a small map */
+}
+
+/* If the user's device asks for less motion, stop all spinning */
+@media (prefers-reduced-motion: reduce) {
+  .track, .tag, .logo::after { animation: none; }
+  .progress-fill, .btn, .icon-btn { transition: none; }
+  .dialog[open] { animation: none; }
+}

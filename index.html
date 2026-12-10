@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  index.html  →  the STRUCTURE of the page (the skeleton)
+  ============================================================
+  Orbit is made of these files:
+    1. HTML (this file)  = WHAT is on the page (boxes, buttons, text)       → frontend
+    2. CSS  (style.css)  = HOW it looks (colours, sizes, layout)            → frontend
+    3. JS   (script.js)  = WHAT it does (logic, clicks, calculations)       → app logic
+    4. JS   (db.js)      = saves and loads data from the Supabase database  → backend
+    5. SQL  (supabase/schema.sql) = the database table and security rules  → backend
+
+  HTML is written using "tags" like <div> ... </div>.
+  A tag opens with <name> and closes with </name>.
+  "id" gives an element a unique name so JavaScript can find it.
+  "class" gives an element a style group so CSS can style it.
+
+  PAGE ORDER (top to bottom):
+    1. Top bar        (logo, links, "Add subscription" button)
+    2. Overview       (total spend, 4 numbers, budget, orbit map)
+    3. Subscriptions  (the table of all subscriptions)
+    4. Insights       (spending by category + upcoming renewals)
+    5. Pop-up form    (hidden until you click "Add" or "Edit")
+-->
+<html lang="en">
+<head>
+  <!-- <head> holds settings for the page. Nothing here is shown on screen. -->
+  <meta charset="UTF-8" />                                                 <!-- allows symbols like ₹ -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- makes it work on phones -->
+  <title>Orbit – Subscription Expense Tracker</title>                      <!-- text on the browser tab -->
+
+  <!-- Font: Apple devices use their own system font. Other computers load Inter (looks similar). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Connects our CSS file (the looks) to this page -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- <body> = everything the user actually SEES -->
+
+  <!-- ========== 1. TOP BAR ========== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#overview">
+        <span class="logo"></span>   <!-- the circle + orbiting dot are drawn in CSS (.logo) -->
+        <span class="brand-name">Orbit</span>
+      </a>
+
+      <!-- Links that jump to each section of the page (href="#id" = go to the element with that id) -->
+      <nav class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#subscriptions">Subscriptions</a>
+        <a href="#insights">Insights</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <!-- onclick="..." means: when clicked, run this JavaScript function -->
+        <button class="btn btn-ghost" onclick="loadSampleData()">Load sample data</button>
+        <button class="btn btn-primary" onclick="openForm()">Add subscription</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ========== 2. OVERVIEW: totals (left) + orbit map (right) ========== -->
+    <section class="overview" id="overview">
+
+      <!-- LEFT: the numbers. They start as 0; JavaScript fills them in. -->
+      <div class="overview-text">
+        <p class="lead">You spend</p>
+        <p class="big-number" id="monthlyTotal">₹0</p>
+        <p class="hero-sub">a month on subscriptions, which is <strong id="yearlyTotal">₹0</strong> a year.</p>
+
+        <!-- 4 key numbers in one row, separated by thin lines -->
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Active</span>
+            <span class="stat-value" id="activeCount">0</span>
+            <span class="stat-sub" id="pausedCount">0 paused</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Due in 7 days</span>
+            <span class="stat-value" id="dueSoonCount">0</span>
+            <span class="stat-sub" id="dueSoonAmount">₹0 to be charged</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Next charge</span>
+            <span class="stat-value small" id="nextChargeName">–</span>
+            <span class="stat-sub" id="nextChargeSub">nothing yet</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Costs the most</span>
+            <span class="stat-value small" id="biggestName">–</span>
+            <span class="stat-sub" id="biggestSub">nothing yet</span>
+          </div>
+        </div>
+
+        <!-- Budget: type a number, the bar shows how much of it is used -->
+        <div class="budget">
+          <div class="budget-head">
+            <h3>Monthly budget</h3>
+            <div class="budget-input">
+              <span>₹</span>
+              <!-- type="number" = only numbers can be typed. onchange = run when value changes -->
+              <input type="number" id="budgetInput" min="0" placeholder="e.g. 1500" onchange="saveBudget()" aria-label="Monthly budget in rupees" />
+            </div>
+          </div>
+          <!-- The bar: outer track, inner coloured fill. JS changes the fill's width. -->
+          <div class="progress"><div class="progress-fill" id="budgetFill"></div></div>
+          <p class="budget-text" id="budgetText">Set a budget to see how much of it your subscriptions use.</p>
+        </div>
+      </div>
+
+      <!-- RIGHT: the orbit map. JavaScript draws the rings and dots inside #orbitMap. -->
+      <div class="overview-visual">
+        <!-- role="img" + aria-label = screen readers announce it as a picture with this description -->
+        <div class="orbit-map" id="orbitMap" role="img" aria-label="Orbit map of your active subscriptions"></div>
+        <div class="legend">
+          <span><i class="ring-icon"></i> Inner ring: due in 7 days</span>
+          <span><i class="ring-icon"></i> Middle: within 30 days</span>
+          <span><i class="ring-icon"></i> Outer: later</span>
+          <span><i class="dot-icon"></i> Bigger dot = costs more</span>
+          <span><i class="ring-planet-icon"></i> Ringed dot = yearly plan</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 3. SUBSCRIPTIONS TABLE ========== -->
+    <section class="section" id="subscriptions">
+      <div class="section-head">
+        <div>
+          <h2>Subscriptions</h2>
+          <p class="muted">Everything you pay for regularly.</p>
+        </div>
+        <div class="filters">
+          <!-- oninput = runs every time you type a letter -->
+          <input type="search" id="search" placeholder="Search" oninput="render()" aria-label="Search subscriptions" />
+          <select id="filterCategory" onchange="render()" aria-label="Filter by category">
+            <option value="All">All categories</option>
+            <option>Entertainment</option>
+            <option>Music</option>
+            <option>Productivity</option>
+            <option>Education</option>
+            <option>Cloud &amp; Storage</option>
+            <option>Fitness</option>
+            <option>Other</option>
+          </select>
+          <select id="sortBy" onchange="render()" aria-label="Sort subscriptions">
+            <option value="date">Sort: next billing</option>
+            <option value="cost">Sort: highest cost</option>
+            <option value="name">Sort: name A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <!-- Column titles of the table. The rows themselves are built by JavaScript. -->
+        <div class="table-row table-header">
+          <span>Name</span>
+          <span>Next billing</span>
+          <span>Plan</span>
+          <span class="num">Price</span>
+          <span class="num">Per month</span>
+          <span></span>
+        </div>
+        <!-- Empty box. JavaScript (renderList) puts one row per subscription in here. -->
+        <div id="subList"></div>
+      </div>
+
+      <button class="link-danger" onclick="clearAll()">Delete all subscriptions</button>
+    </section>
+
+    <!-- ========== 4. INSIGHTS: two equal cards side by side ========== -->
+    <section class="section" id="insights">
+      <div class="section-head">
+        <div>
+          <h2>Insights</h2>
+          <p class="muted">Where your money goes, and what's coming up.</p>
+        </div>
+      </div>
+
+      <div class="insights-grid">
+        <div class="card">
+          <h3>Spending by category</h3>
+          <p class="card-sub">Per-month cost of active subscriptions</p>
+          <div id="categoryBars" class="bars"></div>
+        </div>
+
+        <div class="card">
+          <h3>Upcoming renewals</h3>
+          <p class="card-sub">Next 30 days, soonest first</p>
+          <div id="upcomingList" class="upcoming"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">Your subscriptions are saved securely in our Supabase database.</footer>
+
+
+  <!-- ========== 5. POP-UP FORM (add / edit) ==========
+       <dialog> is a built-in pop-up window. It is hidden until JavaScript
+       calls formDialog.showModal() (see openForm and editSub in script.js). -->
+  <dialog id="formDialog" class="dialog">
+    <h2 id="formTitle">Add a subscription</h2>
+
+    <!-- <form> groups the inputs. onsubmit runs handleSubmit() when the button is pressed. -->
+    <form id="subForm" onsubmit="handleSubmit(event)">
+
+      <!-- Hidden input: stores the id of the subscription being edited (empty when adding new) -->
+      <input type="hidden" id="editId" />
+
+      <label>Name
+        <!-- "required" = the browser won't let you save if this is empty -->
+        <input type="text" id="name" placeholder="e.g. Netflix" required />
+      </label>
+
+      <div class="row">
+        <label>Cost (₹)
+          <input type="number" id="cost" min="0" step="0.01" placeholder="e.g. 199" required />
+        </label>
+        <label>Billing cycle
+          <!-- <select> = dropdown menu. Each <option> is one choice. -->
+          <select id="cycle">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row">
+        <label>Next billing date
+          <input type="date" id="nextDate" required />
+        </label>
+        <label>Category
+          <select id="category">
+            <option>Entertainment</option>
+            <option>Music</option>
+            <option>Productivity</option>
+            <option>Education</option>
+            <option>Cloud &amp; Storage</option>
+            <option>Fitness</option>
+            <option>Other</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="check">
+        <!-- type="checkbox" = tick box. "checked" means it starts ticked. -->
+        <input type="checkbox" id="active" checked />
+        Active (untick if you paused it)
+      </label>
+
+      <div class="form-actions">
+        <!-- type="button" so Cancel does NOT submit the form -->
+        <button type="button" class="btn btn-ghost" onclick="closeForm()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="submitBtn">Add subscription</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- JavaScript files. Placed at the END so the HTML above exists before they run.
+       The ORDER matters: each file uses things from the files above it.
+         1. Supabase library (ready-made code from Supabase to talk to the database)
+         2. db.js     = our database functions (uses 1)
+         3. script.js = the app (uses 2)                                            -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="db.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
