@@ -8,7 +8,8 @@
     2. CSS  (style.css)  = HOW it looks (colours, sizes, layout)            → frontend
     3. JS   (script.js)  = WHAT it does (logic, clicks, calculations)       → app logic
     4. JS   (db.js)      = saves and loads data from the Supabase database  → backend
-    5. SQL  (supabase/schema.sql) = the database table and security rules  → backend
+    5. JS   (auth.js)    = the demo login screen and sign out                → backend
+    6. SQL  (supabase/schema.sql) = the database table and security rules  → backend
 
   HTML is written using "tags" like <div> ... </div>.
   A tag opens with <name> and closes with </name>.
@@ -16,8 +17,10 @@
   "class" gives an element a style group so CSS can style it.
 
   PAGE ORDER (top to bottom):
-    1. Top bar        (logo, links, "Add subscription" button)
-    2. Overview       (total spend, 4 numbers, budget, orbit map)
+    0. Login screen   (covers the whole page until you sign in)
+    1. Top bar        (logo, links, "Add subscription", dark mode, account menu)
+    R. Reminder strip (only shows when a payment is due in the next 3 days)
+    2. Overview       (greeting, total spend, 4 numbers, budget, orbit map)
     3. Subscriptions  (the table of all subscriptions)
     4. Insights       (spending by category + upcoming renewals)
     5. Pop-up form    (hidden until you click "Add" or "Edit")
@@ -35,10 +38,56 @@
 
   <!-- Connects our CSS file (the looks) to this page -->
   <link rel="stylesheet" href="style.css" />
+
+  <!-- This tiny script runs BEFORE the page is drawn, so there is no flicker:
+       1. it applies the saved theme (light or dark)
+       2. if someone is already signed in, it adds the class "signed-in",
+          which hides the login screen (see section 13 in style.css) -->
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("orbit-theme") || "light";
+    if (localStorage.getItem("orbit-user")) document.documentElement.classList.add("signed-in");
+  </script>
 </head>
 
 <body>
   <!-- <body> = everything the user actually SEES -->
+
+  <!-- ========== 0. LOGIN SCREEN (demo) ==========
+       Covers the whole page until you sign in. It's a DEMO login:
+       any email and password work, nothing is checked by a server.
+       The logic is in auth.js. -->
+  <div class="login-screen" id="loginScreen">
+    <!-- Three faint rings slowly turning in the background (pure decoration) -->
+    <div class="login-orbits" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+
+    <div class="login-card">
+      <span class="logo logo-big"></span>
+      <h1>Sign in to Orbit</h1>
+      <p class="muted">Every subscription you pay for, in one place.</p>
+
+      <!-- onsubmit = run handleLogin() from auth.js when "Sign in" is pressed -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label>Email
+          <!-- type="email" = the browser checks it looks like an email (has an @) -->
+          <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email" required />
+        </label>
+        <label>Password
+          <!-- type="password" hides the letters. minlength="6" = at least 6 characters -->
+          <input type="password" id="loginPassword" placeholder="At least 6 characters" minlength="6" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-wide">Sign in</button>
+      </form>
+
+      <div class="divider"><span>or</span></div>
+
+      <!-- type="button" so it does NOT submit the form above -->
+      <button type="button" class="btn btn-secondary btn-wide" onclick="demoLogin()">Continue with the demo account</button>
+
+      <p class="login-note">Demo login for the hackathon: any email and password will work.</p>
+    </div>
+  </div>
 
   <!-- ========== 1. TOP BAR ========== -->
   <header class="topbar">
@@ -57,19 +106,47 @@
 
       <div class="topbar-actions">
         <!-- onclick="..." means: when clicked, run this JavaScript function -->
-        <button class="btn btn-ghost" onclick="loadSampleData()">Load sample data</button>
         <button class="btn btn-primary" onclick="openForm()">Add subscription</button>
+
+        <!-- Dark mode button. It holds BOTH icons; CSS shows the moon in light mode
+             and the sun in dark mode (see .icon-sun / .icon-moon in style.css). -->
+        <button class="round-btn" onclick="toggleTheme()" aria-label="Switch between light and dark mode" title="Light / dark mode">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+
+        <!-- Account menu. <details> is a built-in "click to open / close" box:
+             clicking the <summary> (the round letter) shows what's inside. -->
+        <details class="account" id="accountMenu">
+          <summary class="round-btn account-avatar" id="accountInitial" aria-label="Account">?</summary>
+          <div class="account-menu">
+            <strong id="accountName">–</strong>
+            <span class="muted" id="accountEmail">–</span>
+            <button class="menu-item" onclick="loadSampleData()">Load sample data</button>
+            <button class="menu-item danger" onclick="signOut()">Sign out</button>
+          </div>
+        </details>
       </div>
     </div>
   </header>
 
   <main class="container">
 
+    <!-- ========== REMINDER STRIP ==========
+         Hidden at first ("hidden" class). renderReminder() in script.js shows it
+         when an active subscription renews in the next 3 days. -->
+    <div class="reminder hidden" id="reminder" role="status">
+      <span class="reminder-dot"></span>
+      <p id="reminderText"></p>
+      <button class="icon-btn" onclick="dismissReminder()" aria-label="Hide reminder">Dismiss</button>
+    </div>
+
     <!-- ========== 2. OVERVIEW: totals (left) + orbit map (right) ========== -->
     <section class="overview" id="overview">
 
       <!-- LEFT: the numbers. They start as 0; JavaScript fills them in. -->
       <div class="overview-text">
+        <p class="greeting" id="greeting"></p>   <!-- "Good evening, Alex" (filled in by auth.js) -->
         <p class="lead">You spend</p>
         <p class="big-number" id="monthlyTotal">₹0</p>
         <p class="hero-sub">a month on subscriptions, which is <strong id="yearlyTotal">₹0</strong> a year.</p>
@@ -153,6 +230,8 @@
             <option value="cost">Sort: highest cost</option>
             <option value="name">Sort: name A–Z</option>
           </select>
+          <!-- Downloads the list as a .csv file that opens in Excel (exportCSV in script.js) -->
+          <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
         </div>
       </div>
 
@@ -267,9 +346,11 @@
        The ORDER matters: each file uses things from the files above it.
          1. Supabase library (ready-made code from Supabase to talk to the database)
          2. db.js     = our database functions (uses 1)
-         3. script.js = the app (uses 2)                                            -->
+         3. auth.js   = the demo login
+         4. script.js = the app (uses 2)                                            -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="db.js"></script>
+  <script src="auth.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

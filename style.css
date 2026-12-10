@@ -28,9 +28,37 @@
   --accent: #0071e3;        /* main colour: blue (buttons, budget bar, focus) */
   --danger: #ff3b30;        /* red (delete, over budget) */
   --warning: #ff9500;       /* orange (due soon) */
+  --topbar: rgba(245, 245, 247, 0.8);   /* see-through top bar */
+  --ring: #dcdce1;          /* orbit rings */
+  --sun-bg: #1d1d1f;        /* centre circle of the orbit map */
+  --sun-text: #ffffff;
+  --hover: #fafafa;         /* table row when the mouse is over it */
+  --soon-text: #c76f00;     /* "In 2 days" badge text */
   --radius: 22px;           /* how round the card corners are */
   --page-width: 1120px;     /* the content never gets wider than this */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);  /* "starts fast, ends slow" curve for animations */
+}
+
+/* DARK MODE: the same variable names with dark colours.
+   [data-theme="dark"] matches <html data-theme="dark">, which toggleTheme() in script.js sets.
+   Because the whole site uses var(--...), only these values need to change. */
+[data-theme="dark"] {
+  --bg: #000000;
+  --card: #1c1c1e;
+  --inner: #2c2c2e;
+  --text: #f5f5f7;
+  --muted: #98989d;
+  --line: #38383a;
+  --accent: #0a84ff;        /* Apple uses a slightly brighter blue in dark mode */
+  --danger: #ff453a;
+  --warning: #ff9f0a;
+  --topbar: rgba(0, 0, 0, 0.72);
+  --ring: #3a3a3c;
+  --sun-bg: #f5f5f7;        /* the centre circle turns white with black text */
+  --sun-text: #1d1d1f;
+  --hover: #242426;
+  --soon-text: #ff9f0a;
+  color-scheme: dark;       /* tells the browser to draw date pickers, scrollbars etc. in dark */
 }
 
 
@@ -75,7 +103,7 @@ h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
   position: sticky;
   top: 0;
   z-index: 10;                              /* stays above everything else */
-  background: rgba(245, 245, 247, 0.8);
+  background: var(--topbar);
   backdrop-filter: saturate(180%) blur(20px);   /* frosted glass effect */
   border-bottom: 1px solid var(--line);
 }
@@ -111,7 +139,7 @@ h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
   to   { transform: rotate(360deg) translateX(12px); }
 }
 .nav-links { display: flex; gap: 28px; font-size: 0.9rem; color: var(--muted); }
-.topbar-actions { display: flex; gap: 8px; justify-self: end; }   /* push to the right */
+.topbar-actions { display: flex; align-items: center; gap: 8px; justify-self: end; }   /* push to the right */
 
 
 /* ---------- 4. MAIN LAYOUT ---------- */
@@ -232,19 +260,19 @@ section { scroll-margin-top: 70px; }
   transform: translate(-50%, -50%);  /* move back by half its size → exactly centred */
   width: 28%; aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--text);           /* black */
-  color: #fff;
+  background: var(--sun-bg);         /* black (white in dark mode) */
+  color: var(--sun-text);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   z-index: 2;                        /* sits above the rings */
 }
 .sun strong { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-.sun span { font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); }
+.sun span { font-size: 0.75rem; opacity: 0.7; }   /* same colour, a bit faded */
 
 /* A ring. Its size and speed come from .track-0 / .track-1 / .track-2 below. */
 .track {
   position: absolute;
   top: 50%; left: 50%;
-  border: 1px solid #dcdce1;
+  border: 1px solid var(--ring);
   border-radius: 50%;
   animation: spin linear infinite;   /* keeps rotating forever */
 }
@@ -362,14 +390,14 @@ section { scroll-margin-top: 70px; }
 .sub-meta { color: var(--muted); font-size: 0.8rem; }
 
 /* Round icon with the first letter. --c (the colour) is set by JS per category.
-   color-mix(...) = blend two colours: 15% category colour + 85% white = a light tint. */
+   color-mix(...) = blend two colours: 15% category colour + 85% card colour = a soft tint. */
 .avatar {
   width: 36px; height: 36px; flex-shrink: 0;
   border-radius: 50%;
   display: grid; place-items: center;
   font-weight: 600; font-size: 0.9rem;
   color: var(--c);
-  background: color-mix(in srgb, var(--c) 15%, white);
+  background: color-mix(in srgb, var(--c) 15%, var(--card));   /* tint of the card colour */
 }
 .date-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .sub-actions { display: flex; justify-content: flex-end; }
@@ -380,10 +408,11 @@ section { scroll-margin-top: 70px; }
   font-size: 0.72rem; font-weight: 600;
   padding: 1px 8px; border-radius: 99px;
 }
-.badge.soon { background: rgba(255, 149, 0, 0.12); color: #c76f00; }
+.badge.soon { background: rgba(255, 149, 0, 0.12); color: var(--soon-text); }
 .badge.today { background: rgba(255, 59, 48, 0.1); color: var(--danger); }
 .badge.paused { background: var(--line); color: var(--muted); }
 
+.empty .btn { margin-top: 10px; }
 .empty { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 0.9rem; border-top: 1px solid var(--line); }
 
 /* "Delete all" text button under the table */
@@ -440,6 +469,25 @@ section { scroll-margin-top: 70px; }
 
 .btn-primary { background: var(--accent); color: #fff; }
 .btn-ghost { background: transparent; color: var(--accent); }
+.btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.btn-wide { width: 100%; padding: 12px 18px; font-size: 0.95rem; }   /* full-width buttons on the login card */
+
+/* Round icon buttons in the top bar (dark mode + account) */
+.round-btn {
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: none; cursor: pointer;
+  background: var(--inner);
+  color: var(--text);
+  font: inherit; font-size: 0.88rem; font-weight: 600;
+  transition: transform 160ms var(--ease-out);
+}
+.round-btn:active { transform: scale(0.94); }
+/* Show the moon in light mode, the sun in dark mode */
+.icon-sun { display: none; }
+[data-theme="dark"] .icon-sun { display: block; }
+[data-theme="dark"] .icon-moon { display: none; }
 .icon-btn {
   border: none; background: none; cursor: pointer;
   font: inherit; font-size: 0.82rem;
@@ -454,10 +502,14 @@ section { scroll-margin-top: 70px; }
   .nav-links a:hover { color: var(--text); }
   .btn-primary:hover { background: #0077ed; }
   .btn-ghost:hover { background: rgba(0, 113, 227, 0.08); }
+  .btn-secondary:hover { background: var(--inner); }
+  .round-btn:hover { color: var(--accent); }
+  .account-avatar:hover { color: #fff; }     /* keep the white letter on the blue circle */
+  .menu-item:hover { background: var(--inner); }
   .icon-btn:hover { background: var(--inner); color: var(--accent); }
   .icon-btn.del:hover { color: var(--danger); }   /* Delete turns red on hover */
   .link-danger:hover { color: var(--danger); }
-  .table-row:not(.table-header):hover { background: #fafafa; }
+  .table-row:not(.table-header):hover { background: var(--hover); }
 }
 
 
@@ -468,6 +520,7 @@ section { scroll-margin-top: 70px; }
   border: none;
   border-radius: var(--radius);
   padding: 32px;
+  background: var(--card);
   color: var(--text);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.2);   /* soft shadow so it floats above the page */
 }
@@ -502,7 +555,136 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .form-actions .btn { padding: 10px 22px; }
 
 
-/* ---------- 12. SMALLER SCREENS ----------
+/* ---------- 12. ACCOUNT MENU, GREETING, REMINDER STRIP ---------- */
+
+/* Account menu = a <details> box. "position: relative" so the menu opens just below the letter. */
+.account { position: relative; }
+.account summary { list-style: none; }                       /* hide the default ▶ arrow */
+.account summary::-webkit-details-marker { display: none; }  /* (same, for Safari) */
+.account-avatar { background: var(--accent); color: #fff; }
+.account-menu {
+  position: absolute;
+  right: 0; top: calc(100% + 10px);                          /* 10px below the button, right-aligned */
+  width: 230px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+  font-size: 0.88rem;
+}
+.account-menu .muted { font-size: 0.8rem; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; }
+/* [open] = the <details> is open → small grow-in animation, like the pop-up form */
+.account[open] .account-menu { animation: dialog-in 160ms var(--ease-out); transform-origin: top right; }
+.menu-item {
+  padding: 8px 10px;
+  margin: 0 -6px;                              /* hover background reaches a bit wider than the text */
+  border: none; border-radius: 10px;
+  background: none; cursor: pointer;
+  font: inherit; text-align: left;
+  color: var(--text);
+}
+.menu-item.danger { color: var(--danger); }  /* "Sign out" in red */
+
+/* "Good evening, Alex" above "You spend" */
+.greeting { font-size: 0.9rem; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+
+/* Reminder strip under the top bar */
+.reminder {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 28px;
+  padding: 12px 12px 12px 20px;
+  background: var(--card);
+  border-radius: 16px;
+  font-size: 0.9rem;
+}
+.reminder p { flex: 1; }                       /* the text takes all the free space */
+.reminder strong { font-weight: 600; }
+.reminder-dot {                                /* small orange dot that softly pulses */
+  width: 8px; height: 8px; flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--warning);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+/* "+" = the element right after. When the strip is showing, the overview moves up a little. */
+.reminder:not(.hidden) + .overview { padding-top: 40px; }
+
+
+/* ---------- 13. LOGIN SCREEN ----------
+   It covers the whole window (position: fixed + inset: 0).
+   When <html> has the class "signed-in" (set by auth.js), it is hidden. */
+.login-screen {
+  position: fixed;
+  inset: 0;                                     /* top, right, bottom, left all 0 = full window */
+  z-index: 100;                                 /* above everything, even the top bar */
+  display: grid; place-items: center;           /* card in the exact middle */
+  padding: 24px;
+  background: var(--bg);
+  overflow: hidden;                             /* the big rings must not cause scrollbars */
+}
+.signed-in .login-screen { display: none; }
+/* While the login screen is showing, the page behind it can't scroll */
+html:not(.signed-in) body { overflow: hidden; }
+
+.login-card {
+  position: relative;                           /* sits above the rings */
+  width: min(400px, 100%);
+  padding: 40px 36px 28px;
+  background: var(--card);
+  border-radius: 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
+  text-align: center;
+  animation: dialog-in 400ms var(--ease-out);   /* gentle appear */
+}
+.login-card h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; margin-top: 18px; }
+.login-card .muted { margin-top: 4px; }
+.login-card form { text-align: left; margin-top: 26px; }
+.logo-big { display: inline-block; width: 44px; height: 44px; border-width: 3px; vertical-align: top; }
+.logo-big::after { width: 10px; height: 10px; margin: -5px 0 0 -5px; animation-name: logo-orbit-big; }
+@keyframes logo-orbit-big {
+  from { transform: rotate(0deg)   translateX(22px); }
+  to   { transform: rotate(360deg) translateX(22px); }
+}
+
+/* "—— or ——" line between the two buttons */
+.divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 18px 0;
+  color: var(--muted); font-size: 0.8rem;
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.login-note { margin-top: 18px; color: var(--muted); font-size: 0.75rem; }
+
+/* Three big faint rings behind the card, each with one small dot, slowly turning */
+.login-orbits span {
+  position: absolute;
+  top: 50%; left: 50%;
+  border: 1px solid var(--ring);
+  border-radius: 50%;
+  animation: spin linear infinite;              /* same "spin" animation as the orbit map */
+}
+/* A negative delay starts each ring part-way through its turn, so the 3 dots don't line up */
+.login-orbits span:nth-child(1) { width: 620px;  height: 620px;  animation-duration: 70s;  animation-delay: -20s; }
+.login-orbits span:nth-child(2) { width: 900px;  height: 900px;  animation-duration: 110s; animation-delay: -70s; }
+.login-orbits span:nth-child(3) { width: 1180px; height: 1180px; animation-duration: 160s; animation-delay: -40s; }
+.login-orbits span::after {                     /* the dot on each ring */
+  content: "";
+  position: absolute;
+  top: 50%; left: -6px;                         /* on the left edge of the ring */
+  width: 12px; height: 12px; margin-top: -6px;
+  border-radius: 50%;
+}
+.login-orbits span:nth-child(1)::after { background: #ff375f; }
+.login-orbits span:nth-child(2)::after { background: #30b04e; }
+.login-orbits span:nth-child(3)::after { background: var(--accent); }
+
+
+/* ---------- 14. SMALLER SCREENS ----------
    @media = "only apply these rules when the screen is narrower than X".
    This is what makes the site "responsive". */
 @media (max-width: 960px) {
@@ -515,7 +697,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 @media (max-width: 600px) {
   .container, .topbar-inner { padding-left: 16px; padding-right: 16px; }
-  .topbar-actions .btn-ghost { display: none; }
+  .filters .btn-secondary { flex: 1; }
   .big-number { font-size: 3.4rem; }
   .filters { flex-wrap: wrap; width: 100%; }
   .filters input, .filters select { flex: 1; }
@@ -530,7 +712,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 
 /* If the user's device asks for less motion, stop all spinning */
 @media (prefers-reduced-motion: reduce) {
-  .track, .tag, .logo::after { animation: none; }
+  .track, .tag, .logo::after, .login-orbits span, .reminder-dot, .login-card { animation: none; }
   .progress-fill, .btn, .icon-btn { transition: none; }
   .dialog[open] { animation: none; }
 }
