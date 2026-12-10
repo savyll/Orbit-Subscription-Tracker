@@ -30,8 +30,6 @@
   --warning: #ff9500;       /* orange (due soon) */
   --topbar: rgba(245, 245, 247, 0.8);   /* see-through top bar */
   --ring: #dcdce1;          /* orbit rings */
-  --sun-bg: #1d1d1f;        /* centre circle of the orbit map */
-  --sun-text: #ffffff;
   --hover: #fafafa;         /* table row when the mouse is over it */
   --soon-text: #c76f00;     /* "In 2 days" badge text */
   --radius: 22px;           /* how round the card corners are */
@@ -54,8 +52,6 @@
   --warning: #ff9f0a;
   --topbar: rgba(0, 0, 0, 0.72);
   --ring: #3a3a3c;
-  --sun-bg: #f5f5f7;        /* the centre circle turns white with black text */
-  --sun-text: #1d1d1f;
   --hover: #242426;
   --soon-text: #ff9f0a;
   color-scheme: dark;       /* tells the browser to draw date pickers, scrollbars etc. in dark */
@@ -240,7 +236,7 @@ section { scroll-margin-top: 70px; }
 /* ---------- 7. ORBIT MAP ----------
    How it's built (JS creates these elements):
      .orbit-map  = square area
-     .sun        = the black circle in the middle (your monthly total)
+     .sun        = the glowing yellow-orange sun in the middle (your monthly total)
      .track      = a ring (thin grey circle). There are 3 rings.
      .planet     = one subscription (a coloured dot) placed ON a ring
    The rings slowly ROTATE, which makes the dots move around the centre. */
@@ -260,13 +256,22 @@ section { scroll-margin-top: 70px; }
   transform: translate(-50%, -50%);  /* move back by half its size → exactly centred */
   width: 28%; aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--sun-bg);         /* black (white in dark mode) */
-  color: var(--sun-text);
+  /* radial-gradient = colours spreading out from a point:
+     light yellow near the top-left (where the "light" hits), orange at the edge */
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0%, #ffc93c 38%, #ff9f1a 75%, #ff8000 100%);
+  color: #3d2300;                    /* dark brown text: easy to read on yellow */
+  /* box-shadow = the glow around it (two layers: a close bright one and a wide soft one) */
+  box-shadow: 0 0 24px rgba(255, 170, 40, 0.55), 0 0 70px rgba(255, 140, 0, 0.25);
+  animation: sun-glow 5s ease-in-out infinite alternate;   /* the glow slowly gets stronger and weaker */
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   z-index: 2;                        /* sits above the rings */
 }
 .sun strong { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-.sun span { font-size: 0.75rem; opacity: 0.7; }   /* same colour, a bit faded */
+.sun span { font-size: 0.75rem; opacity: 0.75; }  /* same colour, a bit faded */
+@keyframes sun-glow {
+  from { box-shadow: 0 0 20px rgba(255, 170, 40, 0.45), 0 0 50px rgba(255, 140, 0, 0.18); }
+  to   { box-shadow: 0 0 30px rgba(255, 170, 40, 0.65), 0 0 90px rgba(255, 140, 0, 0.32); }
+}
 
 /* A ring. Its size and speed come from .track-0 / .track-1 / .track-2 below. */
 .track {
@@ -617,7 +622,13 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 
 /* ---------- 13. LOGIN SCREEN ----------
    It covers the whole window (position: fixed + inset: 0).
-   When <html> has the class "signed-in" (set by auth.js), it is hidden. */
+   When <html> has the class "signed-in" (set by auth.js), it is hidden.
+   Animations on this screen:
+     - the rings fade in, then keep turning (same slow speeds as before)
+     - a soft glow "breathes" and tiny stars twinkle behind the card
+     - the card's contents rise in one after another (a "stagger")
+     - the card shakes if the form is filled in wrong
+     - on sign in, the screen fades out and the dashboard rises in */
 .login-screen {
   position: fixed;
   inset: 0;                                     /* top, right, bottom, left all 0 = full window */
@@ -632,7 +643,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 html:not(.signed-in) body { overflow: hidden; }
 
 .login-card {
-  position: relative;                           /* sits above the rings */
+  position: relative;                           /* sits above the rings, glow and stars */
   width: min(400px, 100%);
   padding: 40px 36px 28px;
   background: var(--card);
@@ -649,6 +660,90 @@ html:not(.signed-in) body { overflow: hidden; }
 @keyframes logo-orbit-big {
   from { transform: rotate(0deg)   translateX(22px); }
   to   { transform: rotate(360deg) translateX(22px); }
+}
+
+/* STAGGER: every item in the card (logo, title, text, form, "or", button, note)
+   rises 12px and fades in. Each one starts 60ms after the one before it.
+   "backwards" = stay invisible while waiting for the delay. */
+.login-card > * { animation: rise 600ms var(--ease-out) backwards; }
+.login-card > :nth-child(1) { animation-delay: 100ms; }
+.login-card > :nth-child(2) { animation-delay: 160ms; }
+.login-card > :nth-child(3) { animation-delay: 220ms; }
+.login-card > :nth-child(4) { animation-delay: 280ms; }
+.login-card > :nth-child(5) { animation-delay: 340ms; }
+.login-card > :nth-child(6) { animation-delay: 400ms; }
+.login-card > :nth-child(7) { animation-delay: 460ms; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* SHAKE: auth.js adds the class "shake" when an input breaks a rule.
+   We keep "dialog-in" in the list too: if we left it out, removing the class
+   would replay the card's entrance and make it blink. */
+.login-card.shake { animation: dialog-in 400ms var(--ease-out), shake 400ms var(--ease-out); }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-8px); }
+  40%      { transform: translateX(8px); }
+  60%      { transform: translateX(-5px); }
+  80%      { transform: translateX(5px); }
+}
+
+/* LEAVING: auth.js adds "leaving" when you sign in.
+   The screen fades out; the card grows a little and blurs, like flying through it. */
+.login-screen.leaving { animation: fade-out 450ms var(--ease-out) forwards; pointer-events: none; }
+.login-screen.leaving .login-card { animation: card-out 450ms var(--ease-out) forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes card-out { to { opacity: 0; transform: scale(1.04); filter: blur(4px); } }
+
+/* WELCOME: right after sign in, the top bar and each part of the page rise in one by one */
+.welcome .topbar, .welcome main > * { animation: rise 700ms var(--ease-out) backwards; }
+.welcome main > :nth-child(1) { animation-delay: 80ms; }
+.welcome main > :nth-child(2) { animation-delay: 160ms; }
+.welcome main > :nth-child(3) { animation-delay: 240ms; }
+.welcome main > :nth-child(4) { animation-delay: 320ms; }
+
+/* GLOW: a soft blue circle behind the card that slowly grows and shrinks ("breathes").
+   radial-gradient = colour in the middle fading to see-through at the edge. */
+.login-glow {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 700px; height: 700px;
+  margin: -350px 0 0 -350px;                    /* centre it (half of its size) */
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%);
+  animation: breathe 7s ease-in-out infinite alternate;   /* alternate = grow, then shrink back */
+}
+@keyframes breathe {
+  from { opacity: 0.55; transform: scale(0.9); }
+  to   { opacity: 1;    transform: scale(1.1); }
+}
+
+/* STARS: ONE tiny 2px dot, copied many times with box-shadow
+   (each "x y" in the list is one copy; vw/vh = % of the screen width/height).
+   Two groups (::before and ::after) twinkle at different speeds. */
+.login-stars { position: absolute; inset: 0; }
+.login-stars::before, .login-stars::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 2px; height: 2px;
+  border-radius: 50%;
+  color: var(--muted);                          /* the shadows use this colour */
+}
+.login-stars::before {
+  box-shadow: 8vw 14vh, 22vw 72vh, 35vw 9vh, 47vw 88vh, 61vw 18vh,
+              74vw 64vh, 88vw 11vh, 93vw 79vh, 14vw 46vh, 80vw 40vh;
+  animation: twinkle 4s ease-in-out infinite;
+}
+.login-stars::after {
+  box-shadow: 4vw 86vh, 17vw 27vh, 29vw 58vh, 41vw 34vh, 56vw 93vh,
+              67vw 6vh, 79vw 84vh, 91vw 52vh, 52vw 61vh, 10vw 95vh;
+  animation: twinkle 6s ease-in-out 2s infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; }
+  50%      { opacity: 0.8; }
 }
 
 /* "—— or ——" line between the two buttons */
@@ -668,10 +763,14 @@ html:not(.signed-in) body { overflow: hidden; }
   border-radius: 50%;
   animation: spin linear infinite;              /* same "spin" animation as the orbit map */
 }
-/* A negative delay starts each ring part-way through its turn, so the 3 dots don't line up */
-.login-orbits span:nth-child(1) { width: 620px;  height: 620px;  animation-duration: 70s;  animation-delay: -20s; }
-.login-orbits span:nth-child(2) { width: 900px;  height: 900px;  animation-duration: 110s; animation-delay: -70s; }
-.login-orbits span:nth-child(3) { width: 1180px; height: 1180px; animation-duration: 160s; animation-delay: -40s; }
+/* Each ring runs TWO animations at once (separated by a comma):
+     1. spin    = the slow turning (70s / 110s / 160s, the same speeds as before).
+                  The negative delay starts each ring part-way through, so the dots don't line up.
+     2. ring-in = fades the ring in when the screen appears, one ring after another. */
+.login-orbits span:nth-child(1) { width: 620px;  height: 620px;  animation: spin 70s linear -20s infinite,  ring-in 1.2s var(--ease-out) 0s backwards; }
+.login-orbits span:nth-child(2) { width: 900px;  height: 900px;  animation: spin 110s linear -70s infinite, ring-in 1.2s var(--ease-out) 0.15s backwards; }
+.login-orbits span:nth-child(3) { width: 1180px; height: 1180px; animation: spin 160s linear -40s infinite, ring-in 1.2s var(--ease-out) 0.3s backwards; }
+@keyframes ring-in { from { opacity: 0; } }
 .login-orbits span::after {                     /* the dot on each ring */
   content: "";
   position: absolute;
@@ -710,9 +809,63 @@ html:not(.signed-in) body { overflow: hidden; }
   .planet-label { display: none; }   /* names would overlap on a small map */
 }
 
-/* If the user's device asks for less motion, stop all spinning */
+/* ---------- 15. DARK MODE "ORBIT SWEEP" ----------
+   toggleTheme() in script.js starts a "View Transition": the browser shows a picture
+   of the OLD page with the NEW page on top of it. We hide the new page with a MASK
+   (a stencil: black = visible, transparent = hidden) shaped like a slice of pie.
+   The slice grows from 0° to 360° around the sun of the orbit map, like a clock hand,
+   so the new colours sweep in. The 12° fade at its edge makes the edge soft. */
+
+/* @property tells the browser --sweep is an ANGLE, so it can be animated smoothly */
+@property --sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Turn off the browser's own fade; our sweep does the reveal instead */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Into DARK: the slice grows CLOCKWISE.
+   conic-gradient = colours going round a centre point, like a pie chart.
+   --sweep-x / --sweep-y = the sun's position, set by toggleTheme(). */
+.sweep-dark::view-transition-new(root) {
+  mask-image: conic-gradient(from 0deg at var(--sweep-x) var(--sweep-y),
+                             #000 var(--sweep), transparent calc(var(--sweep) + 12deg));
+  animation: orbit-sweep 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* Back to LIGHT: the slice grows ANTICLOCKWISE (the same pie, filled from the other side) */
+.sweep-light::view-transition-new(root) {
+  mask-image: conic-gradient(from 0deg at var(--sweep-x) var(--sweep-y),
+                             transparent calc(360deg - var(--sweep) - 12deg), #000 calc(360deg - var(--sweep)));
+  animation: orbit-sweep 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* From -12° (nothing visible) to 372° (everything visible) */
+@keyframes orbit-sweep {
+  from { --sweep: -12deg; }
+  to   { --sweep: 372deg; }
+}
+
+/* The moon / sun icon spins in when it changes */
+[data-theme="light"] .icon-moon,
+[data-theme="dark"] .icon-sun { animation: icon-in 600ms var(--ease-out); }
+@keyframes icon-in {
+  from { opacity: 0; transform: rotate(-120deg) scale(0.6); }
+}
+
+
+/* If the user's device asks for less motion, stop all spinning and sliding */
 @media (prefers-reduced-motion: reduce) {
-  .track, .tag, .logo::after, .login-orbits span, .reminder-dot, .login-card { animation: none; }
+  .track, .tag, .logo::after, .login-orbits span, .reminder-dot, .login-card, .sun,
+  .login-card > *, .login-glow, .login-stars::before, .login-stars::after,
+  .welcome .topbar, .welcome main > *, .login-screen.leaving .login-card,
+  .icon-moon, .icon-sun { animation: none; }
   .progress-fill, .btn, .icon-btn { transition: none; }
   .dialog[open] { animation: none; }
 }
